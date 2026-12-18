@@ -7,6 +7,8 @@ extern crate alloc;
 
 pub use http;
 
+use core::net;
+
 #[cfg(debug_assertions)]
 macro_rules! unreach {
     () => {
@@ -151,6 +153,22 @@ pub trait RequestExt {
     ///Returns iterator [header::AcceptEncodingIter] over `Accept-Encoding` header values
     fn accept_encoding_iter<'a>(&'a self) -> header::AcceptEncodingIter<'a, http::HeaderValue> {
         self.headers().accept_encoding_iter()
+    }
+
+    #[inline(always)]
+    ///Attempts to infer IP address from `headers`
+    ///
+    ///NOTE: You must only trust these headers if your proxy guarantee to set it
+    fn client_ip_from(&self, headers: &[http::HeaderName]) -> Option<net::IpAddr> {
+        self.headers().client_ip(headers)
+    }
+
+    #[inline(always)]
+    ///Attempts to infer IP address from [well-known headers](header::WELL_KNOWN_IP_HEADERS)
+    ///
+    ///NOTE: You must only trust these headers if your proxy guarantee to set it
+    fn client_ip_from_well_knonw(&self) -> Option<net::IpAddr> {
+        self.headers().client_ip(&header::WELL_KNOWN_IP_HEADERS)
     }
 }
 

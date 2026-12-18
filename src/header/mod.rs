@@ -6,8 +6,24 @@ use http::header::ACCEPT_ENCODING;
 mod fmt;
 pub use fmt::{InspectHeaders, HeaderValueFmtBuffer};
 
+use core::net;
+
 ///Common header name for request id
 pub const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
+///List of commonly known headers containing IP address of the client forwarded by proxy:
+///
+///- `x-real-ip` - Commonly set by nginx users
+///- `true-client-ip` - Set by some cloud providers like CLoudFlare
+///- `x-client-ip` - Set by some  cloud providers like Azure
+///- `cf-connecting-ip` - Set by CLoudFlare
+///- `fastly-client-ip` - Set by Fastly
+pub const WELL_KNOWN_IP_HEADERS: [HeaderName; 5] = [
+    HeaderName::from_static("x-real-ip"),
+    HeaderName::from_static("true-client-ip"),
+    HeaderName::from_static("x-client-ip"),
+    HeaderName::from_static("cf-connecting-ip"),
+    HeaderName::from_static("fastly-client-ip"),
+];
 
 ///Iterator over `Accept-Encoding` returning pairs of `(&str, f32)` which represents name of the encoding and requested quality (default quality is 1.0)
 pub struct AcceptEncodingIter<'a, T> {
@@ -96,6 +112,9 @@ pub trait HeaderMapExt<T> {
     fn inspect_headers<'a>(&'a self, headers: &'a [&'a http::HeaderName]) -> InspectHeaders<'a, T>;
     ///Returns iterator [AcceptEncodingIter] over `Accept-Encoding` header values
     fn accept_encoding_iter<'a>(&'a self) -> AcceptEncodingIter<'a, T> where T: 'a + AsRef<[u8]>;
+
+    ///Attempt to infer client IP from list of provided headers that contain IP address only
+    fn client_ip(&self, headers: &[HeaderName]) -> Option<net::IpAddr> where T: AsRef<[u8]>;
 }
 
 impl<T> HeaderMapExt<T> for http::HeaderMap<T> {
@@ -118,5 +137,16 @@ impl<T> HeaderMapExt<T> for http::HeaderMap<T> {
             headers: self.get_all(ACCEPT_ENCODING).into_iter(),
             cursor: None
         }
+    }
+
+    #[inline(always)]
+    fn client_ip(&self, headers: &[HeaderName]) -> Option<net::IpAddr> where T: AsRef<[u8]> {
+        for header in headers {
+            if let Some(ip) = self.get(header).and_then(|header| core::str::from_utf8(header.as_ref()).ok()).and_then(|header| header.parse().ok()) {
+                return Some(ip);
+            }
+        }
+
+        None
     }
 }

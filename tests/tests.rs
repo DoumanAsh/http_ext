@@ -1,8 +1,25 @@
+use http_ext::http::Request;
 use http_ext::{uri, RequestExt};
 #[cfg(feature = "body")]
 use http_ext::body;
 
 mod serde;
+
+#[test]
+fn should_extract_ip_from_header() {
+    use core::net;
+    use http_ext::RequestExt;
+    use http_ext::header::WELL_KNOWN_IP_HEADERS;
+
+    let mut request = Request::new(());
+    assert_eq!(request.client_ip_from_well_knonw(), None);
+
+    request.headers_mut().insert(WELL_KNOWN_IP_HEADERS[1].clone(), "127.0.0.1".parse().unwrap());
+    assert_eq!(request.client_ip_from_well_knonw(), Some(net::IpAddr::V4(net::Ipv4Addr::LOCALHOST)));
+
+    request.headers_mut().insert(WELL_KNOWN_IP_HEADERS[0].clone(), "0.0.0.0".parse().unwrap());
+    assert_eq!(request.client_ip_from_well_knonw(), Some(net::IpAddr::V4(net::Ipv4Addr::UNSPECIFIED)));
+}
 
 #[test]
 fn should_build_plain_query() {
